@@ -576,3 +576,19 @@ TEST(AshmemValidTest, UnsealedMemfdTest) {
     ASSERT_EQ(fcntl(fd2, F_ADD_SEALS, F_SEAL_SHRINK), 0);
     ASSERT_FALSE(ashmem_valid(fd2));
 }
+
+TEST(AshmemValidTest, SizeSealedMemfdTest) {
+    unique_fd fd(memfd_create("size-sealed", MFD_CLOEXEC | MFD_ALLOW_SEALING));
+    ASSERT_TRUE(fd.ok());
+    const int size = getpagesize();
+    ASSERT_EQ(ftruncate(fd, size), 0);
+    ASSERT_EQ(fcntl(fd, F_ADD_SEALS, F_SEAL_GROW | F_SEAL_SHRINK), 0);
+    EXPECT_TRUE(ashmem_valid(fd));
+    EXPECT_EQ(ashmem_get_size_region(fd), size);
+}
+
+TEST(AshmemValidTest, NonSharedMemoryFdTest) {
+    unique_fd fd(open("/dev/null", O_RDONLY | O_CLOEXEC));
+    ASSERT_TRUE(fd.ok());
+    EXPECT_FALSE(ashmem_valid(fd));
+}

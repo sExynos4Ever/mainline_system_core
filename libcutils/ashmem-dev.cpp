@@ -195,24 +195,11 @@ static int __ashmem_check_failure(int fd, int result) {
 }
 
 static bool is_memfd_fd(int fd) {
-    std::string fd_path = android::base::StringPrintf("/proc/self/fd/%d", fd);
-    std::string result;
-    if (!android::base::Readlink(fd_path, &result)) {
-        ALOGE("readlink(%s) failed: %m", fd_path.c_str());
-        return false;
-    }
-
-    if (!result.starts_with("/memfd:")) {
-        return false;
-    }
-
-    // b/498720726: Ensure that the memfd has the same restrictions on its size that an ashmem fd
-    // would. Otherwise, memfds that aren't sealed against size changes can be treated as valid
-    // ashmem fds. The size of the memory associated with those fds can then be changed while a
-    // process is using it, leading to time of check to time of use issues.
+    // This must work in a sandbox that denies readlink on /proc/self/fd.
+    // The kernel only reports seals for sealable files, and both size seals
+    // are required to uphold the ashmem contract (b/498720726).
     int seals = fcntl(fd, F_GET_SEALS);
     if (seals == -1) {
-        ALOGE("is_memfd_fd(%d): F_GET_SEALS failed: %m", fd);
         return false;
     }
 
